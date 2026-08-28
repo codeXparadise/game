@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Beat Deflector</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            user-select: none;
+        }
+
+        body {
+            background: #0d1117;
+            color: #fff;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            overflow: hidden;
+        }
+
+        .ui-container {
+            position: absolute;
+            top: 24px;
+            display: flex;
+            gap: 24px;
+            font-size: 1.2rem;
+            font-weight: bold;
+            letter-spacing: 1px;
+            z-index: 10;
+        }
+
+        #game-canvas {
+            background: #161b22;
+            border-radius: 50%;
+            box-shadow: 0 0 50px rgba(0, 210, 211, 0.15);
+            border: 2px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .overlay {
+            position: absolute;
+            text-align: center;
+            z-index: 20;
+        }
+
+        .overlay h1 {
+            font-size: 2.2rem;
+            margin-bottom: 0.5rem;
+            color: #00d2d3;
+        }
+
+        .overlay p {
+            margin-bottom: 1.5rem;
+            opacity: 0.8;
+        }
+
+        .btn-play {
+            background: #00d2d3;
+            border: none;
+            padding: 0.8rem 2rem;
+            border-radius: 25px;
+            font-size: 1.1rem;
+            font-weight: bold;
+            color: #0d1117;
+            cursor: pointer;
+            transition: transform 0.1s, box-shadow 0.2s;
+        }
+
+        .btn-play:hover {
+            transform: scale(1.05);
+            box-shadow: 0 0 20px #00d2d3;
+        }
+
+        .hidden {
+            display: none !important;
+        }
+    </style>
+</head>
+
+<body>
+    <div class="ui-container">
+        <div>SCORE: <span id="score-val" style="color: #00d2d3;">0</span></div>
+        <div>LIVES: <span id="lives-val" style="color: #ff4757;">3</span></div>
+    </div>
+
+    <canvas id="game-canvas" width="450" height="450"></canvas>
+
+    <div id="menu-overlay" class="overlay">
+        <h1 id="overlay-title">BEAT DEFLECTOR</h1>
+        <p id="overlay-subtitle">Move mouse / finger to rotate shield. Deflect incoming pulses!</p>
+        <button id="play-btn" class="btn-play" onclick="startGame()">Start</button>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('game-canvas');
+        const ctx = canvas.getContext('2d');
+        const scoreEl = document.getElementById('score-val');
+        const livesEl = document.getElementById('lives-val');
+        const overlay = document.getElementById('menu-overlay');
+        const overlayTitle = document.getElementById('overlay-title');
+        const overlaySubtitle = document.getElementById('overlay-subtitle');
+
+        const CENTER = { x: canvas.width / 2, y: canvas.height / 2 };
+        const CORE_RADIUS = 22;
+        const SHIELD_RADIUS = 48;
+        const SHIELD_ARC = Math.PI * 0.45; // Shield width in radians
+
+        let shieldAngle = 0;
+        let score = 0;
+        let lives = 3;
+        let isRunning = false;
+        let pulses = [];
+        let spawnTimer = null;
+        let animationFrameId = null;
+
+        // Mouse & Touch Tracking
+        function updateShieldPosition(clientX, clientY) {
+            const rect = canvas.getBoundingClientRect();
+            const mouseX = clientX - rect.left - CENTER.x;
+            const mouseY = clientY - rect.top - CENTER.y;
+            shieldAngle = Math.atan2(mouseY, mouseX);
+        }
+
+        window.addEventListener('mousemove', (e) => updateShieldPosition(e.clientX, e.clientY));
+        window.addEventListener('touchmove', (e) => {
+            if (e.touches.length > 0) {
+                updateShieldPosition(e.touches[0].clientX, e.touches[0].clientY);
+            }
+        });
+
+        function startGame() {
+            score = 0;
+            lives = 3;
+            pulses = [];
+            isRunning = true;
+            scoreEl.textContent = '0';
+            livesEl.textContent = '3';
+            overlay.classList.add('hidden');
+
+            scheduleNextPulse();
+            gameLoop();
+        }
+
+        function scheduleNextPulse() {
+            if (!isRunning) return;
+            spawnPulse();
+            // Interval gets faster as score goes up
+            const delay = Math.max(450, 1300 - score * 25);
+            spawnTimer = setTimeout(scheduleNextPulse, delay);
+        }
+
+        function spawnPulse() {
+            const spawnAngle = Math.random() * Math.PI * 2;
+            const spawnDist = canvas.width / 2 + 10;
+            const speed = 2.4 + Math.min(score * 0.08, 4.5);
+
+            pulses.push({
+                x: CENTER.x + Math.cos(spawnAngle) * spawnDist,
+                y: CENTER.y + Math.sin(spawnAngle) * spawnDist,
+                angle: spawnAngle,
+                speed: speed,
+                radius: 7
+            });
+        }
+
+        function normalizeAngle(a) {
+            return (a % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2);
+        }
+
+        function gameLoop() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            // Draw Core
+            ctx.beginPath();
+            ctx.arc(CENTER.x, CENTER.y, CORE_RADIUS, 0, Math.PI * 2);
+            ctx.fillStyle = '#ff4757';
+            ctx.shadowBlur = 15;
+            ctx.shadowColor = '#ff4757';
+            ctx.fill();
+            ctx.shadowBlur = 0;
+
+            // Draw Rotating Shield
+            ctx.beginPath();
+            ctx.arc(CENTER.x, CENTER.y, SHIELD_RADIUS, shieldAngle - SHIELD_ARC / 2, shieldAngle + SHIELD_ARC / 2);
+            ctx.strokeStyle = '#00d2d3';
+            ctx.lineWidth = 8;
+            ctx.lineCap = 'round';
+            ctx.shadowBlur = 12;
+            ctx.shadowColor = '#00d2d3';
+            ctx.stroke();
+            ctx.shadowBlur = 0;
+
+            // Update & Draw Pulses
+            for (let i = pulses.length - 1; i >= 0; i--) {
+                const p = pulses[i];
+                p.x -= Math.cos(p.angle) * p.speed;
+                p.y -= Math.sin(p.angle) * p.speed;
+
+                // Render pulse
+                ctx.beginPath();
+                ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
+                ctx.fillStyle = '#54a0ff';
+                ctx.shadowBlur = 10;
+                ctx.shadowColor = '#54a0ff';
+                ctx.fill();
+                ctx.shadowBlur = 0;
+
+                const distToCenter = Math.hypot(p.x - CENTER.x, p.y - CENTER.y);
+
+                // Check Shield Deflection Collision
+                if (distToCenter <= SHIELD_RADIUS + 4 && distToCenter >= SHIELD_RADIUS - 8) {
+                    const pulseDirFromCenter = normalizeAngle(Math.atan2(p.y - CENTER.y, p.x - CENTER.x));
+                    const currentShieldAngle = normalizeAngle(shieldAngle);
+
+                    let diff = Math.abs(pulseDirFromCenter - currentShieldAngle);
+                    if (diff > Math.PI) diff = Math.PI * 2 - diff;
+
+                    if (diff <= SHIELD_ARC / 2) {
+                        pulses.splice(i, 1);
+                        score++;
+                        scoreEl.textContent = score;
+                        continue;
+                    }
+                }
+
+                // Check Core Damage Collision
+                if (distToCenter <= CORE_RADIUS + p.radius) {
+                    pulses.splice(i, 1);
+                    lives--;
+                    livesEl.textContent = lives;
+
+                    if (lives <= 0) {
+                        endGame();
+                        return;
+                    }
+                }
+            }
+
+            if (isRunning) {
+                animationFrameId = requestAnimationFrame(gameLoop);
+            }
+        }
+
+        function endGame() {
+            isRunning = false;
+            clearTimeout(spawnTimer);
+            cancelAnimationFrame(animationFrameId);
+
+            overlayTitle.textContent = "GAME OVER";
+            overlaySubtitle.textContent = `Final Score: ${score}`;
+            overlay.classList.remove('hidden');
+        }
+    </script>
+</body>
+</html>

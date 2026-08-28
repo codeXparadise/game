@@ -1,0 +1,1604 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Color Echo — Reflex Game</title>
+
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            user-select: none
+        }
+
+        :root {
+            --bg: #fff3d6;
+            --card: #ffffff;
+            --panel: #fff9ec;
+            --ink: #2b2620;
+            --muted: #8c7f6d;
+            --line: #2b2620;
+
+            --red: #ff5a5f;
+            --red-d: #c53438;
+            --blue: #2f9bff;
+            --blue-d: #1a5fb4;
+            --green: #22c55e;
+            --green-d: #0f8a3f;
+            --yellow: #ffc531;
+            --yellow-d: #c98600;
+
+            --purple: #9b6dff;
+            --pink: #ff6fa8;
+            --teal: #1fc7c1;
+
+            --heart: #ff4d6d;
+            --heart-off: #e7ded0;
+        }
+
+        html,
+        body {
+            min-height: 100%;
+            font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            background: var(--bg);
+            color: var(--ink)
+        }
+
+        body {
+            min-height: 100vh;
+            display: grid;
+            place-items: center;
+            overflow: hidden;
+            position: relative
+        }
+
+        body:before {
+            content: "";
+            position: fixed;
+            inset: 0;
+            pointer-events: none;
+            z-index: 0;
+            background-image:
+                radial-gradient(circle, var(--pink) 3px, transparent 3.5px),
+                radial-gradient(circle, var(--blue) 3px, transparent 3.5px),
+                radial-gradient(circle, var(--green) 3px, transparent 3.5px),
+                radial-gradient(circle, var(--yellow) 3px, transparent 3.5px);
+            background-size: 120px 120px, 140px 140px, 160px 160px, 100px 100px;
+            background-position: 0 0, 40px 70px, 90px 20px, 20px 100px;
+            opacity: .35;
+        }
+
+        .ambient {
+            position: fixed;
+            inset: 0;
+            pointer-events: none;
+            overflow: hidden;
+            z-index: 0
+        }
+
+        .ambient span {
+            position: absolute;
+            font-size: 20px;
+            opacity: .5;
+            animation: drift linear infinite;
+        }
+
+        @keyframes drift {
+            from {
+                transform: translateY(10vh) rotate(0deg);
+                opacity: 0
+            }
+
+            12% {
+                opacity: .55
+            }
+
+            88% {
+                opacity: .35
+            }
+
+            to {
+                transform: translateY(-110vh) rotate(50deg);
+                opacity: 0
+            }
+        }
+
+        .shell {
+            width: min(92vw, 540px);
+            position: relative;
+            z-index: 1
+        }
+
+        .game-card {
+            position: relative;
+            background: var(--card);
+            border: 4px solid var(--line);
+            border-radius: 24px;
+            box-shadow: 0 8px 0 var(--line), 0 16px 30px rgba(43, 38, 32, .12);
+            overflow: hidden;
+        }
+
+        /* Header */
+        .header {
+            padding: 14px 18px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            border-bottom: 3px solid var(--line);
+            background: var(--panel);
+        }
+
+        .brand {
+            display: flex;
+            align-items: center;
+            gap: 10px
+        }
+
+        .brand-mark {
+            width: 38px;
+            height: 38px;
+            border: 2.5px solid var(--line);
+            border-radius: 10px;
+            display: grid;
+            place-items: center;
+            font-weight: 900;
+            font-size: 18px;
+            background: var(--yellow);
+            color: var(--ink);
+            box-shadow: 0 3px 0 var(--yellow-d);
+        }
+
+        .brand h1 {
+            font-weight: 900;
+            font-size: 16px;
+            letter-spacing: .3px
+        }
+
+        .brand small {
+            display: block;
+            margin-top: 1px;
+            font-weight: 800;
+            font-size: 9px;
+            color: var(--muted);
+            letter-spacing: 1px
+        }
+
+        .header-right {
+            display: flex;
+            align-items: center;
+            gap: 8px
+        }
+
+        .difficulty {
+            padding: 6px 10px;
+            border: 2px solid var(--line);
+            border-radius: 99px;
+            font-weight: 800;
+            font-size: 10px;
+            color: var(--ink);
+            letter-spacing: .4px;
+            background: var(--teal);
+            box-shadow: 0 2px 0 #0e948f;
+        }
+
+        .icon-btn {
+            width: 34px;
+            height: 34px;
+            border: 2px solid var(--line);
+            border-radius: 10px;
+            background: #fff;
+            color: var(--ink);
+            cursor: pointer;
+            font-size: 14px;
+            font-weight: 900;
+            box-shadow: 0 2.5px 0 var(--line);
+            transition: transform .08s;
+            display: grid;
+            place-items: center;
+        }
+
+        .icon-btn:active {
+            transform: translateY(2.5px);
+            box-shadow: none
+        }
+
+        /* Stats */
+        .stats {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            border-bottom: 3px solid var(--line);
+            background: var(--card)
+        }
+
+        .stat {
+            padding: 10px 8px;
+            text-align: center;
+            border-right: 3px solid var(--line)
+        }
+
+        .stat:last-child {
+            border-right: 0
+        }
+
+        .stat label {
+            display: block;
+            font-weight: 800;
+            font-size: 9px;
+            color: var(--muted);
+            letter-spacing: 1px;
+            text-transform: uppercase
+        }
+
+        .stat strong {
+            display: block;
+            margin-top: 2px;
+            font-weight: 900;
+            font-size: 22px
+        }
+
+        #score {
+            color: var(--blue-d)
+        }
+
+        #streak {
+            color: var(--yellow-d)
+        }
+
+        #best {
+            color: var(--purple)
+        }
+
+        /* Lives */
+        .lives-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 8px 18px;
+            border-bottom: 3px solid var(--line);
+            background: var(--panel);
+        }
+
+        .lives-block {
+            display: flex;
+            align-items: center;
+            gap: 8px
+        }
+
+        .lives-label {
+            font-weight: 800;
+            font-size: 9px;
+            color: var(--muted);
+            letter-spacing: 1px
+        }
+
+        .hearts {
+            display: flex;
+            gap: 6px
+        }
+
+        .heart {
+            font-size: 18px;
+            color: var(--heart);
+            transition: color .25s, transform .25s;
+            display: inline-block
+        }
+
+        .heart.lost {
+            color: var(--heart-off);
+            transform: scale(.85)
+        }
+
+        .heart.lose-anim {
+            animation: heartLose .4s ease
+        }
+
+        .heart.gain-anim {
+            animation: heartGain .5s ease
+        }
+
+        @keyframes heartLose {
+            0% {
+                transform: scale(1)
+            }
+
+            30% {
+                transform: scale(1.4) rotate(-10deg)
+            }
+
+            60% {
+                transform: scale(.7) rotate(8deg)
+            }
+
+            100% {
+                transform: scale(.85)
+            }
+        }
+
+        @keyframes heartGain {
+            0% {
+                transform: scale(.6)
+            }
+
+            40% {
+                transform: scale(1.5) rotate(8deg)
+            }
+
+            70% {
+                transform: scale(.9) rotate(-6deg)
+            }
+
+            100% {
+                transform: scale(1)
+            }
+        }
+
+        .level-indicator {
+            font-weight: 900;
+            font-size: 11px;
+            color: var(--purple);
+            letter-spacing: .5px;
+        }
+
+        /* Timer */
+        .timer-area {
+            padding: 10px 18px 0;
+            background: var(--card)
+        }
+
+        .timer-meta {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 5px
+        }
+
+        .timer-meta span {
+            font-weight: 800;
+            font-size: 9px;
+            color: var(--muted);
+            letter-spacing: .8px;
+            text-transform: uppercase
+        }
+
+        #timer-number {
+            color: var(--ink)
+        }
+
+        .timer-track {
+            height: 9px;
+            background: var(--panel);
+            border: 2px solid var(--line);
+            border-radius: 99px;
+            overflow: hidden
+        }
+
+        #timer-fill {
+            height: 100%;
+            width: 100%;
+            background: var(--green);
+            border-radius: inherit;
+            transition: width .035s linear, background .15s ease
+        }
+
+        /* Start Screen */
+        .start-screen {
+            text-align: center;
+            padding: 30px 20px 24px;
+            background: var(--card)
+        }
+
+        .eyebrow {
+            font-weight: 800;
+            font-size: 10px;
+            color: var(--purple);
+            letter-spacing: 1.5px;
+            margin-bottom: 8px
+        }
+
+        .start-title {
+            font-weight: 900;
+            font-size: 32px;
+            line-height: 1.1;
+            letter-spacing: -.5px
+        }
+
+        .start-title em {
+            font-style: normal;
+            color: var(--pink)
+        }
+
+        .start-copy {
+            max-width: 360px;
+            margin: 12px auto 20px;
+            color: var(--muted);
+            font-size: 12px;
+            line-height: 1.6;
+            font-weight: 700
+        }
+
+        .start-btn,
+        .again-btn {
+            width: 100%;
+            height: 52px;
+            border: 3px solid var(--line);
+            border-radius: 14px;
+            background: var(--green);
+            color: #fff;
+            font-weight: 900;
+            font-size: 15px;
+            letter-spacing: .4px;
+            cursor: pointer;
+            transition: .08s;
+            box-shadow: 0 4px 0 var(--green-d);
+        }
+
+        .start-btn:active,
+        .again-btn:active {
+            transform: translateY(3px);
+            box-shadow: none
+        }
+
+        .rules-link {
+            margin-top: 12px;
+            background: none;
+            border: none;
+            color: var(--blue-d);
+            font-weight: 800;
+            font-size: 11px;
+            text-decoration: underline;
+            cursor: pointer;
+        }
+
+        .start-hints {
+            display: flex;
+            justify-content: center;
+            gap: 12px;
+            margin-top: 14px;
+            color: var(--muted);
+            font-weight: 800;
+            font-size: 9px;
+            flex-wrap: wrap
+        }
+
+        .start-hints b {
+            color: var(--ink);
+            font-weight: 900
+        }
+
+        /* Game Area */
+        .game-area {
+            padding: 14px 18px 18px;
+            background: var(--card)
+        }
+
+        .rule-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 4px
+        }
+
+        .rule {
+            font-weight: 800;
+            font-size: 11px;
+            letter-spacing: .3px;
+            color: var(--ink);
+            text-transform: uppercase
+        }
+
+        .rule strong {
+            color: var(--pink)
+        }
+
+        .round-info {
+            font-weight: 800;
+            font-size: 10px;
+            color: var(--muted)
+        }
+
+        .word-zone {
+            height: 150px;
+            display: grid;
+            place-items: center;
+            position: relative
+        }
+
+        .wheel {
+            position: absolute;
+            width: 130px;
+            height: 130px;
+            border-radius: 50%;
+            background: conic-gradient(var(--red) 0 90deg, var(--blue) 90deg 180deg, var(--green) 180deg 270deg, var(--yellow) 270deg 360deg);
+            opacity: .12;
+            animation: spin 14s linear infinite;
+        }
+
+        @keyframes spin {
+            to {
+                transform: rotate(360deg)
+            }
+        }
+
+        #word-display {
+            position: relative;
+            z-index: 1;
+            font-weight: 900;
+            font-size: clamp(44px, 11vw, 64px);
+            line-height: 1;
+            letter-spacing: 1px;
+            -webkit-text-stroke: 2px var(--line);
+            transition: color .12s, transform .14s, opacity .12s;
+        }
+
+        .word-enter {
+            animation: enter .2s ease-out
+        }
+
+        @keyframes enter {
+            from {
+                opacity: 0;
+                transform: scale(.85) translateY(6px)
+            }
+
+            to {
+                opacity: 1;
+                transform: none
+            }
+        }
+
+        .correct-pop {
+            animation: pop .18s ease
+        }
+
+        @keyframes pop {
+            50% {
+                transform: scale(1.12)
+            }
+        }
+
+        .combo {
+            height: 24px;
+            text-align: center;
+            color: var(--yellow-d);
+            font-weight: 900;
+            font-size: 12px;
+            letter-spacing: .5px;
+            opacity: 0;
+            transform: translateY(4px);
+            transition: .15s;
+        }
+
+        .combo.show {
+            opacity: 1;
+            transform: none
+        }
+
+        .buttons-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px
+        }
+
+        .color-btn {
+            height: 62px;
+            border: 3px solid var(--line);
+            border-radius: 14px;
+            color: #fff;
+            cursor: pointer;
+            position: relative;
+            overflow: hidden;
+            font-weight: 900;
+            font-size: 15px;
+            letter-spacing: .5px;
+            transition: transform .08s, filter .1s, box-shadow .08s;
+        }
+
+        .color-btn:hover {
+            filter: brightness(1.05)
+        }
+
+        .color-btn:active {
+            transform: translateY(4px);
+            box-shadow: none !important
+        }
+
+        .red {
+            background: var(--red);
+            box-shadow: 0 4px 0 var(--red-d)
+        }
+
+        .blue {
+            background: var(--blue);
+            box-shadow: 0 4px 0 var(--blue-d)
+        }
+
+        .green {
+            background: var(--green);
+            box-shadow: 0 4px 0 var(--green-d)
+        }
+
+        .yellow {
+            background: var(--yellow);
+            color: var(--ink);
+            box-shadow: 0 4px 0 var(--yellow-d)
+        }
+
+        /* Streak-based Progressive Level Bar with Milestone Heart */
+        .streak-prog-section {
+            margin-top: 14px
+        }
+
+        .streak-meta {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 4px
+        }
+
+        .streak-meta span {
+            font-weight: 800;
+            font-size: 9px;
+            color: var(--muted);
+            letter-spacing: .5px
+        }
+
+        .streak-bar-wrap {
+            position: relative;
+            height: 12px;
+            background: var(--panel);
+            border: 2px solid var(--line);
+            border-radius: 99px
+        }
+
+        #streak-fill {
+            width: 0%;
+            height: 100%;
+            background: var(--purple);
+            border-radius: inherit;
+            transition: width .25s ease
+        }
+
+        .bar-heart-marker {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            font-size: 11px;
+            line-height: 1;
+            pointer-events: none;
+            z-index: 2;
+            filter: drop-shadow(0 1px 1px rgba(0, 0, 0, .25));
+            transition: transform .2s ease;
+        }
+
+        .bar-heart-marker.pulse {
+            animation: markerPop .35s ease
+        }
+
+        @keyframes markerPop {
+            50% {
+                transform: translate(-50%, -50%) scale(1.6)
+            }
+        }
+
+        /* Overlays & Modals */
+        .overlay {
+            position: absolute;
+            inset: 0;
+            background: rgba(43, 38, 32, .55);
+            z-index: 10;
+            display: grid;
+            place-items: center;
+            padding: 20px;
+            opacity: 0;
+            pointer-events: none;
+            transition: .2s;
+            backdrop-filter: blur(1px);
+        }
+
+        .overlay.show {
+            opacity: 1;
+            pointer-events: auto
+        }
+
+        .overlay-box {
+            width: 100%;
+            text-align: center;
+            background: var(--card);
+            border: 3.5px solid var(--line);
+            border-radius: 20px;
+            padding: 22px 18px;
+            box-shadow: 0 8px 0 var(--line);
+        }
+
+        .over-kicker {
+            font-weight: 800;
+            font-size: 9px;
+            color: var(--muted);
+            letter-spacing: 1.5px
+        }
+
+        .overlay h2 {
+            margin-top: 4px;
+            font-weight: 900;
+            font-size: 24px
+        }
+
+        .reason {
+            margin-top: 4px;
+            color: var(--pink);
+            font-weight: 800;
+            font-size: 11px
+        }
+
+        .final-stats {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+            margin: 16px 0 10px
+        }
+
+        .final-stat {
+            padding: 10px;
+            background: var(--panel);
+            border: 2px solid var(--line);
+            border-radius: 10px
+        }
+
+        .final-stat span {
+            display: block;
+            color: var(--muted);
+            font-weight: 800;
+            font-size: 8px;
+            text-transform: uppercase
+        }
+
+        .final-stat strong {
+            display: block;
+            margin-top: 2px;
+            font-weight: 900;
+            font-size: 20px
+        }
+
+        .new-record {
+            color: var(--yellow-d);
+            font-weight: 800;
+            font-size: 11px;
+            margin: 0 0 10px;
+            min-height: 12px
+        }
+
+        .resume {
+            margin-top: 14px;
+            color: var(--muted);
+            font-weight: 800;
+            font-size: 9px
+        }
+
+        .rules-box {
+            max-width: 380px
+        }
+
+        .rules-box h2 {
+            font-weight: 900;
+            font-size: 22px
+        }
+
+        .rule-steps {
+            text-align: left;
+            margin: 14px 0 4px;
+            display: flex;
+            flex-direction: column;
+            gap: 10px
+        }
+
+        .rule-step {
+            display: flex;
+            gap: 10px;
+            align-items: flex-start;
+            background: var(--panel);
+            border: 2px solid var(--line);
+            border-radius: 12px;
+            padding: 8px 10px;
+        }
+
+        .rule-step .emoji {
+            font-size: 18px;
+            line-height: 1
+        }
+
+        .rule-step .txt strong {
+            display: block;
+            font-weight: 800;
+            font-size: 11px;
+            margin-bottom: 2px
+        }
+
+        .rule-step .txt span {
+            font-weight: 700;
+            font-size: 10px;
+            color: var(--muted);
+            line-height: 1.4
+        }
+
+        .rule-example {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            margin: 10px 0;
+            font-weight: 800;
+            font-size: 12px;
+            flex-wrap: wrap;
+        }
+
+        .rule-example .demo-word {
+            font-weight: 900;
+            font-size: 22px;
+            color: var(--yellow);
+            -webkit-text-stroke: 1.5px var(--line);
+        }
+
+        /* Floating Feedback & Toasts */
+        .feedback {
+            position: fixed;
+            left: 50%;
+            top: 50%;
+            z-index: 50;
+            pointer-events: none;
+            font-weight: 900;
+            font-size: 38px;
+            opacity: 0;
+            transform: translate(-50%, -50%);
+            -webkit-text-stroke: 2px var(--line);
+        }
+
+        .feedback.show {
+            animation: feedback .45s ease forwards
+        }
+
+        @keyframes feedback {
+            0% {
+                opacity: 0;
+                transform: translate(-50%, -50%) scale(.6)
+            }
+
+            22% {
+                opacity: 1;
+                transform: translate(-50%, -50%) scale(1.1)
+            }
+
+            100% {
+                opacity: 0;
+                transform: translate(-50%, -64%) scale(1)
+            }
+        }
+
+        .shake {
+            animation: shake .3s ease
+        }
+
+        @keyframes shake {
+            20% {
+                transform: translateX(-8px)
+            }
+
+            40% {
+                transform: translateX(8px)
+            }
+
+            60% {
+                transform: translateX(-5px)
+            }
+
+            80% {
+                transform: translateX(5px)
+            }
+
+            100% {
+                transform: none
+            }
+        }
+
+        /* Soft Level-Up Toast */
+        .level-toast {
+            position: absolute;
+            top: 12px;
+            left: 50%;
+            transform: translate(-50%, -16px);
+            z-index: 45;
+            background: var(--purple);
+            color: #fff;
+            border: 2.5px solid var(--line);
+            border-radius: 99px;
+            padding: 6px 14px;
+            font-weight: 900;
+            font-size: 11px;
+            box-shadow: 0 3px 0 var(--line);
+            opacity: 0;
+            transition: .25s ease;
+            pointer-events: none;
+            white-space: nowrap;
+        }
+
+        .level-toast.show {
+            opacity: 1;
+            transform: translate(-50%, 0)
+        }
+
+        .heart-banner,
+        .record-toast {
+            position: absolute;
+            top: 12px;
+            left: 50%;
+            transform: translate(-50%, -16px);
+            z-index: 40;
+            color: #fff;
+            border: 2.5px solid var(--line);
+            border-radius: 99px;
+            padding: 6px 14px;
+            font-weight: 900;
+            font-size: 11px;
+            box-shadow: 0 3px 0 var(--line);
+            opacity: 0;
+            transition: .25s ease;
+            pointer-events: none;
+            white-space: nowrap;
+        }
+
+        .heart-banner {
+            background: var(--heart)
+        }
+
+        .record-toast {
+            background: var(--yellow);
+            color: var(--ink);
+            box-shadow: 0 3px 0 var(--yellow-d)
+        }
+
+        .heart-banner.show,
+        .record-toast.show {
+            opacity: 1;
+            transform: translate(-50%, 0)
+        }
+
+        .confetti-piece {
+            position: fixed;
+            top: -16px;
+            width: 8px;
+            height: 12px;
+            z-index: 99;
+            border-radius: 2px;
+            pointer-events: none;
+            animation: confettiFall 1.6s ease-in forwards;
+        }
+
+        @keyframes confettiFall {
+            to {
+                transform: translate(var(--x), 110vh) rotate(540deg);
+                opacity: .85
+            }
+        }
+
+        .hidden {
+            display: none !important
+        }
+
+        @media(max-width:430px) {
+            .shell {
+                width: 94vw
+            }
+
+            .header {
+                padding: 12px 14px
+            }
+
+            .game-area {
+                padding: 12px 14px
+            }
+
+            .timer-area {
+                padding-left: 14px;
+                padding-right: 14px
+            }
+
+            .word-zone {
+                height: 130px
+            }
+
+            .color-btn {
+                height: 56px
+            }
+
+            .start-title {
+                font-size: 28px
+            }
+        }
+
+        @media(prefers-reduced-motion:reduce) {
+
+            *,
+            *:before,
+            *:after {
+                animation-duration: .001ms !important;
+                animation-iteration-count: 1 !important;
+                scroll-behavior: auto !important
+            }
+        }
+    </style>
+</head>
+
+<body>
+    <div class="ambient" id="ambient"></div>
+
+    <div class="shell">
+        <main class="game-card" id="game-card">
+            <header class="header">
+                <div class="brand">
+                    <div class="brand-mark">🎨</div>
+                    <div>
+                        <h1>COLOR ECHO</h1>
+                        <small>WORD VS COLOR GAME</small>
+                    </div>
+                </div>
+                <div class="header-right">
+                    <div class="difficulty" id="difficulty-label">LEVEL 1</div>
+                    <button class="icon-btn" id="help-btn" type="button" aria-label="How to play">?</button>
+                    <button class="icon-btn" id="pause-btn" type="button" aria-label="Pause">Ⅱ</button>
+                </div>
+            </header>
+
+            <section class="stats">
+                <div class="stat"><label>Score</label><strong id="score">0</strong></div>
+                <div class="stat"><label>Streak</label><strong id="streak">0</strong></div>
+                <div class="stat"><label>Best</label><strong id="best">0</strong></div>
+            </section>
+
+            <div class="lives-row" aria-label="Lives">
+                <div class="lives-block">
+                    <span class="lives-label">LIVES</span>
+                    <div class="hearts" id="hearts">
+                        <span class="heart alive">♥</span>
+                        <span class="heart alive">♥</span>
+                        <span class="heart alive">♥</span>
+                    </div>
+                </div>
+                <div class="level-indicator" id="level-display-sub">LEVEL 1</div>
+            </div>
+
+            <section class="timer-area">
+                <div class="timer-meta">
+                    <span>Reaction window</span>
+                    <span id="timer-number">2.50s</span>
+                </div>
+                <div class="timer-track">
+                    <div id="timer-fill"></div>
+                </div>
+            </section>
+
+            <section class="start-screen" id="start-screen">
+                <div class="eyebrow">A SIMPLE RULE. A SHORTER WINDOW.</div>
+                <h2 class="start-title">READ THE WORD,<br><em>NOT THE COLOR!</em></h2>
+                <p class="start-copy">
+                    Every word is written in a color of its own. Click the button that
+                    matches what the word SAYS — not the color it's painted in!
+                </p>
+                <button class="start-btn" id="start-btn" type="button">START GAME 🚀</button>
+                <button class="rules-link" id="rules-link-start" type="button">How to play?</button>
+                <div class="start-hints">
+                    <span><b>R</b> RED</span><span><b>B</b> BLUE</span>
+                    <span><b>G</b> GREEN</span><span><b>Y</b> YELLOW</span>
+                </div>
+            </section>
+
+            <section class="game-area hidden" id="game-area">
+                <div class="rule-row">
+                    <div class="rule">CLICK THE <strong>WORD</strong></div>
+                    <div class="round-info">ROUND <span id="round">1</span></div>
+                </div>
+
+                <div class="word-zone">
+                    <div class="wheel"></div>
+                    <div id="word-display">READY</div>
+                </div>
+
+                <div class="combo" id="combo">STREAK ×2</div>
+
+                <div class="buttons-grid">
+                    <button class="color-btn red" data-color="RED" type="button">RED</button>
+                    <button class="color-btn blue" data-color="BLUE" type="button">BLUE</button>
+                    <button class="color-btn green" data-color="GREEN" type="button">GREEN</button>
+                    <button class="color-btn yellow" data-color="YELLOW" type="button">YELLOW</button>
+                </div>
+
+                <div class="streak-prog-section">
+                    <div class="streak-meta">
+                        <span id="streak-goal-text">STREAK FOR LEVEL 2 (0/10)</span>
+                        <span id="speed-label">2.50s</span>
+                    </div>
+                    <div class="streak-bar-wrap">
+                        <div id="streak-fill"></div>
+                        <span class="bar-heart-marker" id="bar-heart" title="Streak 5 gives a Heart!">❤️</span>
+                    </div>
+                </div>
+            </section>
+
+            <div class="level-toast" id="level-toast">🚀 LEVEL UP! LEVEL 2</div>
+            <div class="heart-banner" id="heart-banner">❤️ HEART RECOVERED!</div>
+            <div class="record-toast" id="record-toast">👑 NEW BEST SCORE!</div>
+
+            <!-- Rules modal -->
+            <div class="overlay" id="rules-overlay">
+                <div class="overlay-box rules-box">
+                    <div class="over-kicker">BEFORE YOU START</div>
+                    <h2>HOW TO PLAY</h2>
+
+                    <div class="rule-example">
+                        the word <span class="demo-word">GREEN</span> is painted yellow →
+                        <span style="color:var(--green-d)">click GREEN ✅</span>
+                    </div>
+
+                    <div class="rule-steps">
+                        <div class="rule-step">
+                            <div class="emoji">🎯</div>
+                            <div class="txt"><strong>Read the word</strong><span>Click the button matching what the word
+                                    SAYS, ignore its paint color.</span></div>
+                        </div>
+                        <div class="rule-step">
+                            <div class="emoji">⚡</div>
+                            <div class="txt"><strong>Streak to Level Up</strong><span>Build your streak to advance
+                                    levels and speed up intensity!</span></div>
+                        </div>
+                        <div class="rule-step">
+                            <div class="emoji">❤️</div>
+                            <div class="txt"><strong>Mid-Bar Heart Chance</strong><span>Reach the heart milestone on the
+                                    streak bar to recover 1 life!</span></div>
+                        </div>
+                    </div>
+
+                    <button class="again-btn" id="rules-close-btn" type="button" style="margin-top:16px">GOT IT, LET'S
+                        PLAY!</button>
+                </div>
+            </div>
+
+            <div class="overlay" id="pause-overlay">
+                <div class="overlay-box">
+                    <div class="over-kicker">GAME ON HOLD</div>
+                    <h2>PAUSED</h2>
+                    <div class="resume">PRESS SPACE OR TAP BELOW</div>
+                    <button class="again-btn" id="resume-btn" type="button" style="margin-top:16px">RESUME GAME</button>
+                </div>
+            </div>
+
+            <div class="overlay" id="game-over">
+                <div class="overlay-box">
+                    <div class="over-kicker">GAME OVER</div>
+                    <h2 id="game-over-title">NICE TRY!</h2>
+                    <div class="reason" id="game-over-message">WRONG MATCH</div>
+
+                    <div class="final-stats">
+                        <div class="final-stat"><span>Final score</span><strong id="final-score">0</strong></div>
+                        <div class="final-stat"><span>Best streak</span><strong id="final-streak">0</strong></div>
+                    </div>
+
+                    <div class="new-record" id="new-record"></div>
+                    <button class="again-btn" id="restart-btn" type="button">PLAY AGAIN 🔁</button>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <div class="feedback" id="feedback"></div>
+
+    <script>
+        const COLORS = [
+            { name: 'RED', hex: '#ff5a5f' },
+            { name: 'BLUE', hex: '#2f9bff' },
+            { name: 'GREEN', hex: '#22c55e' },
+            { name: 'YELLOW', hex: '#ffc531' }
+        ];
+
+        // Streak-driven level progression: Each level requires a streak milestone (e.g. 10 streak per level)
+        const STREAK_PER_LEVEL = 10;
+        const HEART_STREAK_STEP = 5; // Heart reward at 50% marker of each level segment
+
+        const MAX_LIVES = 3;
+        let score = 0, streak = 0, bestStreak = 0, round = 0, lives = MAX_LIVES;
+        let currentLevelNumber = 1;
+        let bestScore = Number(localStorage.getItem('colorEchoBest') || 0);
+        let recordBrokenThisRun = false;
+        let meaning = null, displayColor = null;
+        let timerId = null, timeLeft = 2500, maxTime = 2500;
+        let running = false, paused = false, resumeAfterRules = false;
+        let audio = null;
+
+        const $ = id => document.getElementById(id);
+        const card = $('game-card'), scoreEl = $('score'), streakEl = $('streak'), bestEl = $('best');
+        const startScreen = $('start-screen'), gameArea = $('game-area');
+        const word = $('word-display'), timerFill = $('timer-fill');
+        const timerNumber = $('timer-number'), difficultyLabel = $('difficulty-label');
+        const levelDisplaySub = $('level-display-sub');
+        const streakFill = $('streak-fill'), streakGoalText = $('streak-goal-text');
+        const speedLabel = $('speed-label'), barHeart = $('bar-heart');
+        const roundEl = $('round'), combo = $('combo'), feedback = $('feedback');
+        const gameOver = $('game-over'), pauseOverlay = $('pause-overlay'), rulesOverlay = $('rules-overlay');
+        const hearts = [...document.querySelectorAll('.heart')];
+        const heartBanner = $('heart-banner'), recordToast = $('record-toast'), levelToast = $('level-toast');
+
+        bestEl.textContent = bestScore;
+
+        function calculateCurrentLevel() {
+            return Math.floor(streak / STREAK_PER_LEVEL) + 1;
+        }
+
+        function getReactionTimeForLevel(lvl) {
+            // Speeds up smoothly as level increases (2.5s base down to 0.75s floor)
+            return Math.max(750, 2500 - (lvl - 1) * 220 - Math.min(score * 12, 400));
+        }
+
+        function getMismatchChanceForLevel(lvl) {
+            return Math.min(0.92, 0.35 + (lvl - 1) * 0.08);
+        }
+
+        function initAudio() {
+            if (!audio) audio = new (window.AudioContext || window.webkitAudioContext)();
+            if (audio.state === 'suspended') audio.resume();
+        }
+
+        function beep(kind) {
+            if (!audio) return;
+            const o = audio.createOscillator(), g = audio.createGain();
+            o.connect(g); g.connect(audio.destination);
+            const now = audio.currentTime;
+            if (kind === 'correct') {
+                o.frequency.setValueAtTime(480, now);
+                o.frequency.exponentialRampToValueAtTime(720, now + .1);
+                g.gain.setValueAtTime(.045, now);
+                g.gain.exponentialRampToValueAtTime(.001, now + .14);
+                o.start(now); o.stop(now + .14);
+            } else if (kind === 'wrong') {
+                o.frequency.setValueAtTime(150, now);
+                o.frequency.exponentialRampToValueAtTime(70, now + .2);
+                g.gain.setValueAtTime(.07, now);
+                g.gain.exponentialRampToValueAtTime(.001, now + .23);
+                o.start(now); o.stop(now + .23);
+            } else if (kind === 'heal') {
+                o.frequency.setValueAtTime(520, now);
+                o.frequency.exponentialRampToValueAtTime(880, now + .22);
+                g.gain.setValueAtTime(.05, now);
+                g.gain.exponentialRampToValueAtTime(.001, now + .26);
+                o.start(now); o.stop(now + .26);
+            } else if (kind === 'levelup') {
+                o.frequency.setValueAtTime(400, now);
+                o.frequency.exponentialRampToValueAtTime(800, now + .15);
+                o.frequency.exponentialRampToValueAtTime(1200, now + .3);
+                g.gain.setValueAtTime(.05, now);
+                g.gain.exponentialRampToValueAtTime(.001, now + .35);
+                o.start(now); o.stop(now + .35);
+            }
+        }
+
+        function openRules(fromStart) {
+            paused = paused || running;
+            resumeAfterRules = running && !fromStart;
+            rulesOverlay.classList.add('show');
+        }
+        function closeRules() {
+            rulesOverlay.classList.remove('show');
+            localStorage.setItem('colorEchoRulesSeen', '1');
+            if (resumeAfterRules) {
+                paused = false;
+                resumeAfterRules = false;
+            }
+            if (!running) startGame();
+        }
+
+        function startGame() {
+            initAudio();
+            clearInterval(timerId);
+            score = 0; streak = 0; bestStreak = 0; round = 0; lives = MAX_LIVES; running = true; paused = false;
+            currentLevelNumber = 1;
+            recordBrokenThisRun = false;
+            resetHearts();
+            updateStreakProgressBar();
+            startScreen.classList.add('hidden');
+            gameArea.classList.remove('hidden');
+            gameOver.classList.remove('show');
+            pauseOverlay.classList.remove('show');
+            nextRound();
+        }
+
+        function updateStreakProgressBar() {
+            const progressInLevel = streak % STREAK_PER_LEVEL;
+            const pct = (progressInLevel / STREAK_PER_LEVEL) * 100;
+            streakFill.style.width = pct + '%';
+
+            const nextLvl = currentLevelNumber + 1;
+            streakGoalText.textContent = `STREAK FOR LEVEL ${nextLvl} (${progressInLevel}/${STREAK_PER_LEVEL})`;
+
+            difficultyLabel.textContent = `LEVEL ${currentLevelNumber}`;
+            levelDisplaySub.textContent = `LEVEL ${currentLevelNumber}`;
+        }
+
+        function showLevelUpToast(lvl) {
+            beep('levelup');
+            levelToast.textContent = `⚡ LEVEL UP! LEVEL ${lvl}`;
+            levelToast.classList.add('show');
+            milestonePulse();
+            setTimeout(() => levelToast.classList.remove('show'), 1400);
+        }
+
+        function nextRound() {
+            if (!running || paused) return;
+            round++;
+            roundEl.textContent = round;
+
+            maxTime = getReactionTimeForLevel(currentLevelNumber);
+            speedLabel.textContent = (maxTime / 1000).toFixed(2) + 's';
+
+            meaning = COLORS[Math.floor(Math.random() * COLORS.length)];
+
+            const mismatchRate = getMismatchChanceForLevel(currentLevelNumber);
+            if (Math.random() < mismatchRate) {
+                const others = COLORS.filter(c => c.name !== meaning.name);
+                displayColor = others[Math.floor(Math.random() * others.length)];
+            } else {
+                displayColor = meaning;
+            }
+
+            word.classList.remove('word-enter');
+            void word.offsetWidth;
+            word.textContent = meaning.name;
+            word.style.color = displayColor.hex;
+            word.classList.add('word-enter');
+
+            resetTimer();
+        }
+
+        function resetTimer() {
+            clearInterval(timerId);
+            timeLeft = maxTime;
+            updateTimer();
+            const start = performance.now();
+            timerId = setInterval(() => {
+                if (paused) return;
+                const elapsed = performance.now() - start;
+                timeLeft = maxTime - elapsed;
+                updateTimer();
+                if (timeLeft <= 0) handleTimeout();
+            }, 20);
+        }
+
+        function updateTimer() {
+            const pct = Math.max(0, timeLeft / maxTime * 100);
+            timerFill.style.width = pct + '%';
+            timerNumber.textContent = Math.max(0, timeLeft / 1000).toFixed(2) + 's';
+            if (pct < 22) {
+                timerFill.style.background = 'var(--red)';
+            } else if (pct < 48) {
+                timerFill.style.background = 'var(--yellow)';
+            } else {
+                timerFill.style.background = 'var(--green)';
+            }
+        }
+
+        function handleTimeout() {
+            clearInterval(timerId);
+            card.classList.remove('shake'); void card.offsetWidth; card.classList.add('shake');
+            streak = 0;
+            streakEl.textContent = '0';
+            currentLevelNumber = 1;
+            updateStreakProgressBar();
+            combo.classList.remove('show');
+            loseLife();
+            if (lives <= 0) {
+                gameOverRun("TIME'S UP");
+            } else {
+                setTimeout(nextRound, 280);
+            }
+        }
+
+        function handleChoice(selected) {
+            if (!running || paused || !meaning || !displayColor) return;
+            const targetName = meaning.name;
+            const clickedName = String(selected).trim().toUpperCase();
+
+            if (clickedName === targetName) {
+                correct();
+            } else {
+                wrong();
+            }
+        }
+
+        function correct() {
+            beep('correct');
+            score++;
+            streak++;
+            bestStreak = Math.max(bestStreak, streak);
+            scoreEl.textContent = score;
+            streakEl.textContent = streak;
+            word.classList.remove('correct-pop'); void word.offsetWidth; word.classList.add('correct-pop');
+
+            feedback.textContent = streak >= 5 ? '+' + streak : '✓';
+            feedback.style.color = displayColor.hex;
+            feedback.classList.remove('show'); void feedback.offsetWidth; feedback.classList.add('show');
+
+            combo.textContent = streak >= 2 ? `STREAK ×${streak}` : '';
+            combo.classList.toggle('show', streak >= 2);
+
+            // Check Level Progression
+            const newLvl = calculateCurrentLevel();
+            if (newLvl > currentLevelNumber) {
+                currentLevelNumber = newLvl;
+                showLevelUpToast(currentLevelNumber);
+            }
+            updateStreakProgressBar();
+
+            // Heart Recovery at Heart Milestone (Every 5th streak)
+            if (streak % HEART_STREAK_STEP === 0) {
+                barHeart.classList.remove('pulse');
+                void barHeart.offsetWidth;
+                barHeart.classList.add('pulse');
+                if (lives < MAX_LIVES) {
+                    gainLife();
+                }
+            }
+
+            // Personal Best Toast
+            if (score > bestScore && !recordBrokenThisRun) {
+                recordBrokenThisRun = true;
+                bestScore = score;
+                localStorage.setItem('colorEchoBest', String(bestScore));
+                bestEl.textContent = bestScore;
+                celebrateRecord();
+            }
+
+            nextRound();
+        }
+
+        function wrong() {
+            beep('wrong');
+            card.classList.remove('shake'); void card.offsetWidth; card.classList.add('shake');
+            feedback.textContent = '×'; feedback.style.color = 'var(--red)';
+            feedback.classList.remove('show'); void feedback.offsetWidth; feedback.classList.add('show');
+
+            streak = 0;
+            streakEl.textContent = '0';
+            currentLevelNumber = 1;
+            updateStreakProgressBar();
+            combo.classList.remove('show');
+
+            loseLife();
+
+            if (lives <= 0) {
+                gameOverRun('WRONG MATCH');
+            } else {
+                setTimeout(nextRound, 280);
+            }
+        }
+
+        function resetHearts() {
+            lives = MAX_LIVES;
+            hearts.forEach(h => {
+                h.classList.remove('lost', 'lose-anim', 'gain-anim');
+                h.classList.add('alive');
+            });
+        }
+
+        function loseLife() {
+            const index = lives - 1;
+            if (index < 0) return;
+            const heart = hearts[index];
+            heart.classList.add('lose-anim');
+            setTimeout(() => heart.classList.add('lost'), 320);
+            lives--;
+        }
+
+        function gainLife() {
+            if (lives >= MAX_LIVES) return;
+            const heart = hearts[lives];
+            lives++;
+            heart.classList.remove('lost');
+            heart.classList.add('gain-anim');
+            setTimeout(() => heart.classList.remove('gain-anim'), 500);
+            beep('heal');
+            heartBanner.classList.add('show');
+            setTimeout(() => heartBanner.classList.remove('show'), 1100);
+        }
+
+        function gameOverRun(reason) {
+            if (!running) return;
+            running = false; clearInterval(timerId);
+            $('game-over-message').textContent = reason;
+            $('final-score').textContent = score;
+            $('final-streak').textContent = bestStreak;
+            const record = score >= bestScore && recordBrokenThisRun;
+            $('game-over-title').textContent = score >= 10 ? 'GREAT RUN!' : 'NICE TRY!';
+            $('new-record').textContent = record ? 'NEW PERSONAL BEST' : '';
+
+            setTimeout(() => gameOver.classList.add('show'), 180);
+        }
+
+        function celebrateRecord() {
+            recordToast.classList.add('show');
+            launchParty();
+            setTimeout(() => recordToast.classList.remove('show'), 1500);
+        }
+
+        function launchParty() {
+            const colors = ['#ff5a5f', '#2f9bff', '#22c55e', '#ffc531', '#ff6fa8', '#9b6dff', '#1fc7c1'];
+            for (let i = 0; i < 70; i++) {
+                const p = document.createElement('span');
+                p.className = 'confetti-piece';
+                p.style.left = (Math.random() * 100) + 'vw';
+                p.style.background = colors[Math.floor(Math.random() * colors.length)];
+                p.style.setProperty('--x', ((Math.random() - .5) * 240) + 'px');
+                p.style.animationDelay = (Math.random() * .3) + 's';
+                document.body.appendChild(p);
+                setTimeout(() => p.remove(), 1800);
+            }
+        }
+
+        function togglePause() {
+            if (!running) return;
+            paused = !paused;
+            pauseOverlay.classList.toggle('show', paused);
+        }
+
+        function milestonePulse() {
+            card.style.borderColor = 'var(--purple)';
+            setTimeout(() => card.style.borderColor = 'var(--line)', 260);
+        }
+
+        $('start-btn').addEventListener('click', () => {
+            if (!localStorage.getItem('colorEchoRulesSeen')) {
+                openRules(true);
+            } else {
+                startGame();
+            }
+        });
+        $('rules-link-start').addEventListener('click', () => openRules(true));
+        $('help-btn').addEventListener('click', () => openRules(false));
+        $('rules-close-btn').addEventListener('click', closeRules);
+        $('restart-btn').addEventListener('click', startGame);
+        $('pause-btn').addEventListener('click', togglePause);
+        $('resume-btn').addEventListener('click', togglePause);
+
+        document.querySelectorAll('.color-btn').forEach(btn => {
+            btn.addEventListener('click', () => handleChoice(btn.dataset.color));
+        });
+
+        document.addEventListener('keydown', e => {
+            if (e.target.matches('input,textarea,select')) return;
+            const k = e.key.toLowerCase();
+            if (k === 'r') handleChoice('RED');
+            if (k === 'b') handleChoice('BLUE');
+            if (k === 'g') handleChoice('GREEN');
+            if (k === 'y') handleChoice('YELLOW');
+            if (k === ' ') {
+                e.preventDefault();
+                if (running) togglePause();
+                else if (rulesOverlay.classList.contains('show')) closeRules();
+            }
+            if (k === 'enter' && !running && !gameOver.classList.contains('show') && !rulesOverlay.classList.contains('show')) startGame();
+        });
+
+        const shapes = ['★', '●', '▲', '♥', '◆'];
+        const shapeColors = ['#ff5a5f', '#2f9bff', '#22c55e', '#ffc531', '#ff6fa8', '#9b6dff'];
+        for (let i = 0; i < 18; i++) {
+            const p = document.createElement('span');
+            p.textContent = shapes[Math.floor(Math.random() * shapes.length)];
+            p.style.color = shapeColors[Math.floor(Math.random() * shapeColors.length)];
+            p.style.left = Math.random() * 100 + '%';
+            p.style.top = (Math.random() * 100 + 20) + '%';
+            p.style.animationDuration = (9 + Math.random() * 13) + 's';
+            p.style.animationDelay = (-Math.random() * 13) + 's';
+            $('ambient').appendChild(p);
+        }
+    </script>
+</body>
+
+</html>
